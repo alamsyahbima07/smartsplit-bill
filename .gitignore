@@ -1,0 +1,13 @@
+# Virtual Environment
+.venv/
+venv/
+env/
+
+# Cache
+__pycache__/
+*.pyc
+
+# Konfigurasi & Sensitive Data
+.env
+.DS_Store
+.vscode/
