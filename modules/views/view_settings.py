@@ -8,7 +8,6 @@ from modules.data import session_data
 from modules.models.loader import ModelNames
 from modules.utils import CURRENCY_LIST
 
-
 @dataclass
 class SettingsData:
     """Class that contains all settings data."""
@@ -18,6 +17,10 @@ class SettingsData:
     gemini_api_key: str | None = field(
         default_factory=lambda: os.environ.get("GOOGLE_API_KEY")
     )
+    # Tambahkan field untuk Groq
+    groq_api_key: str | None = field(
+        default_factory=lambda: os.environ.get("GROQ_API_KEY")
+    )
 
     def apply(self) -> None:
         """Apply the settings stored in this object."""
@@ -25,19 +28,16 @@ class SettingsData:
         if self.model_name != session_data.model_name.get():
             session_data.model.reset()
         session_data.model_name.set(self.model_name)
-        if self.gemini_api_key is not None and self.gemini_api_key != "":
+        
+        # Simpan Gemini Key
+        if self.gemini_api_key:
             os.environ["GOOGLE_API_KEY"] = self.gemini_api_key
-
+            
+        # Simpan Groq Key
+        if self.groq_api_key:
+            os.environ["GROQ_API_KEY"] = self.groq_api_key
 
 def currency_settings_view(settings: SettingsData) -> SettingsData:
-    """Eelement for currency settings input.
-
-    Args:
-        settings (SettingsData): the current settings data
-
-    Returns:
-        SettingsData: the updated settings data
-    """
     currencies = list(CURRENCY_LIST.keys())
     current_idx = (
         currencies.index(settings.currency) if settings.currency in currencies else 0
@@ -51,16 +51,7 @@ def currency_settings_view(settings: SettingsData) -> SettingsData:
     settings.currency = selected_currency
     return settings
 
-
 def model_selection_view(settings: SettingsData) -> SettingsData:
-    """Eelement for model selection settings input.
-
-    Args:
-        settings (SettingsData): the current settings data
-
-    Returns:
-        SettingsData: the updated settings data
-    """
     models_options = list(ModelNames)
     current_idx = (
         models_options.index(settings.model_name)
@@ -68,34 +59,34 @@ def model_selection_view(settings: SettingsData) -> SettingsData:
         else 0
     )
     selected_model = st.selectbox(
-        "AIModel",
+        "AI Model",
         list(models_options),
         format_func=lambda x: x.value,
         index=current_idx,
     )
+    
+    # Kondisional Input Key berdasarkan model yang dipilih
     if selected_model == ModelNames.GEMINI:
-        google_key = st.text_input(
-            "Google API Key", type="password", value=settings.gemini_api_key
+        settings.gemini_api_key = st.text_input(
+            "Google API Key", type="password", value=settings.gemini_api_key or ""
         )
-        settings.gemini_api_key = google_key
+    elif selected_model == ModelNames.GROQ:
+        settings.groq_api_key = st.text_input(
+            "Groq API Key", type="password", value=settings.groq_api_key or ""
+        )
+        
     settings.model_name = selected_model
     return settings
 
-
 @st.dialog("Settings")
 def controller(error_msg: str | None = None) -> None:
-    """Controller of the settings page pop-up.
-
-    Args:
-        error_msg (str | None, optional): Error message to
-            be shown, supposed to be explanation whether there
-            is any misconfigured settings, if any. Defaults to None.
-    """
     if error_msg is not None:
         st.error(error_msg)
+    
     settings = SettingsData()
     settings = currency_settings_view(settings)
     settings = model_selection_view(settings)
+    
     if st.button("Apply", key="settings_apply_button"):
         settings.apply()
         st.rerun()
